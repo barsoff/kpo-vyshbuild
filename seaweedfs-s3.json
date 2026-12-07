@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "store",
+      "credentials": [{"accessKey": "vyshbuild", "secretKey": "vyshbuild-local"}],
+      "actions": ["Admin", "Read", "Write", "List"]
+    }
+  ]
+}

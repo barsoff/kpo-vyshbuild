@@ -1,0 +1,558 @@
+{
+  "info": {
+    "name": "ВышBuild",
+    "description": "Выполните папку Gateway по порядку. Она отправляет две попытки по одному уникальному заданию. Файлы для форм лежат в testdata. Папки Store и Analyze требуют дополнительной конфигурации Compose.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "gateway",
+      "value": "http://127.0.0.1:8080"
+    },
+    {
+      "key": "store",
+      "value": "http://127.0.0.1:8081"
+    },
+    {
+      "key": "analyze",
+      "value": "http://127.0.0.1:8082"
+    },
+    {
+      "key": "student",
+      "value": "student-1"
+    },
+    {
+      "key": "assignment",
+      "value": "hw3"
+    },
+    {
+      "key": "id",
+      "value": ""
+    },
+    {
+      "key": "direct_id",
+      "value": ""
+    },
+    {
+      "key": "first_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Gateway",
+      "item": [
+        {
+          "name": "Сдать корректный Go-файл",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"assignment\", pm.variables.replaceIn(\"hw3-{{$guid}}\"));",
+                  "pm.collectionVariables.unset(\"first_id\");",
+                  "pm.collectionVariables.unset(\"id\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set(\"first_id\", pm.response.json().id);",
+                  "pm.test(\"Первая попытка пройдена\", () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.status).to.equal(\"completed\");",
+                  "  pm.expect(body.success).to.equal(true);",
+                  "  pm.expect(body.id).to.match(/^[a-f0-9]{32}$/);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{gateway}}/submissions",
+            "description": "Первая попытка. Если Postman попросит выбрать файл, укажите testdata/pass/main.go. Запрос создаёт уникальное задание и сохраняет ID в first_id.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "student",
+                  "value": "{{student}}",
+                  "type": "text"
+                },
+                {
+                  "key": "assignment",
+                  "value": "{{assignment}}",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "testdata/pass/main.go"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Повторно сдать main.go с ошибкой",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set(\"id\", pm.response.json().id);",
+                  "pm.test(\"Вторая попытка сохранена с отрицательным результатом\", () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.id).to.match(/^[a-f0-9]{32}$/);",
+                  "  pm.expect(body.id).not.to.equal(pm.collectionVariables.get(\"first_id\"));",
+                  "  pm.expect(body.filename).to.equal(\"main.go\");",
+                  "  pm.expect(body.status).to.equal(\"completed\");",
+                  "  pm.expect(body.success).to.equal(false);",
+                  "  pm.expect(body.details).to.include(\"main.go:2:\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{gateway}}/submissions",
+            "description": "Вторая попытка с тем же именем файла. Если Postman попросит выбрать файл, укажите testdata/fail/main.go. Запрос сохраняет новый ID в id.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "student",
+                  "value": "{{student}}",
+                  "type": "text"
+                },
+                {
+                  "key": "assignment",
+                  "value": "{{assignment}}",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "testdata/fail/main.go"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Прочитать отчёт",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Сохранён отчёт второй попытки\", () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.id).to.equal(pm.collectionVariables.get(\"id\"));",
+                  "  pm.expect(body.success).to.equal(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{gateway}}/submissions/{{id}}/report",
+            "description": "Читает сведения о сдаче и результат. no_report и success: null означают, что отчёта пока нет."
+          }
+        },
+        {
+          "name": "Открыть HTML-карточку",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Карточка показывает отрицательный результат\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"text/html\");",
+                  "  pm.expect(pm.response.text()).to.include(\"Проверка не пройдена\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{gateway}}/submissions/{{id}}/report.html",
+            "description": "Ссылку можно открыть в браузере."
+          }
+        },
+        {
+          "name": "Скачать первый исходник",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Скачан корректный исходник\", () => {",
+                  "  pm.expect(pm.response.text()).to.include(\"func main() {}\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{gateway}}/submissions/{{first_id}}/file",
+            "description": "Возвращает сохранённые байты. Используйте Send and Download для записи файла."
+          }
+        },
+        {
+          "name": "Скачать второй исходник",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Скачан исходник с ошибкой\", () => {",
+                  "  pm.expect(pm.response.text()).to.include(\"func {\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{gateway}}/submissions/{{id}}/file",
+            "description": "Возвращает сохранённые байты. Используйте Send and Download для записи файла."
+          }
+        },
+        {
+          "name": "Посмотреть все сдачи",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Обе попытки есть в сводке\", () => {",
+                  "  const [first, second] = [\"first_id\", \"id\"].map(key => pm.collectionVariables.get(key));",
+                  "  const rows = new Map(pm.response.json().map(row => [row.id, row.success]));",
+                  "  pm.expect(rows.get(first)).to.equal(true);",
+                  "  pm.expect(rows.get(second)).to.equal(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{gateway}}/submissions",
+            "description": "Сводка с результатами всех попыток, от новых к старым."
+          }
+        },
+        {
+          "name": "Посмотреть сводку по заданию",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Обе попытки есть в сводке\", () => {",
+                  "  const [first, second] = [\"first_id\", \"id\"].map(key => pm.collectionVariables.get(key));",
+                  "  const rows = new Map(pm.response.json().map(row => [row.id, row.success]));",
+                  "  pm.expect(rows.get(first)).to.equal(true);",
+                  "  pm.expect(rows.get(second)).to.equal(false);",
+                  "});",
+                  "pm.test(\"В сводке только это задание\", () => {",
+                  "  const rows = pm.response.json();",
+                  "  pm.expect(rows).to.have.lengthOf(2);",
+                  "  pm.expect(rows.every(row => row.assignment === pm.collectionVariables.get(\"assignment\"))).to.equal(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{gateway}}/assignments/{{assignment}}/reports",
+            "description": "Все попытки по одному заданию. Для значения с символами URL используйте URL-кодирование сегмента."
+          }
+        },
+        {
+          "name": "Открыть HTML-сводку по заданию",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"В таблице есть ссылки на обе попытки\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"text/html\");",
+                  "  for (const key of [\"first_id\", \"id\"]) {",
+                  "    pm.expect(pm.response.text()).to.include(\"/submissions/\" + pm.collectionVariables.get(key) + \"/report.html\");",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{gateway}}/assignments/{{assignment}}/reports.html",
+            "description": "Таблица попыток со счётчиками и ссылками на карточки. URL можно открыть в браузере."
+          }
+        },
+        {
+          "name": "Найти последнюю попытку",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Последней считается вторая попытка\", () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.id).to.equal(pm.collectionVariables.get(\"id\"));",
+                  "  pm.expect(body.success).to.equal(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{gateway}}/submissions/latest?student={{student}}&assignment={{assignment}}",
+            "description": "Последняя по времени попытка пары student и assignment, независимо от результата."
+          }
+        },
+        {
+          "name": "Пропустить обязательное поле",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Ошибка объясняет, какое поле отсутствует\", () => {",
+                  "  pm.expect(pm.response.json().error).to.include(\"student\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{gateway}}/submissions",
+            "description": "Отправляет корректный файл без поля student. Ожидается HTTP 400.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "assignment",
+                  "value": "{{assignment}}",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "testdata/pass/main.go"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "description": "Запустите папку целиком либо начните с первой загрузки. У каждой демонстрации своё задание."
+    },
+    {
+      "name": "Store",
+      "description": "Требует compose.postman.yaml. Выполняйте запросы сверху вниз для отдельной попытки.",
+      "item": [
+        {
+          "name": "Сохранить файл напрямую",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.collectionVariables.set(\"direct_id\", pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{store}}/submissions",
+            "description": "Создаёт отдельную попытку, которую можно проверить запросом из папки Analyze. Если нужен выбор файла, укажите testdata/pass/main.go.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "student",
+                  "value": "{{student}}",
+                  "type": "text"
+                },
+                {
+                  "key": "assignment",
+                  "value": "{{assignment}}-direct",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "testdata/pass/main.go"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Прочитать запись сдачи",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{store}}/submissions/{{direct_id}}",
+            "description": "Метаданные, сохранённые при приёме артефакта."
+          }
+        },
+        {
+          "name": "Посмотреть список сдач",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{store}}/submissions",
+            "description": "Сведения обо всех зарегистрированных сдачах."
+          }
+        },
+        {
+          "name": "Скачать файл из Store",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{store}}/submissions/{{direct_id}}/file",
+            "description": "Двоичный ответ с оригинальным именем файла."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Analyze",
+      "description": "Требует compose.postman.yaml и direct_id из папки Store.",
+      "item": [
+        {
+          "name": "Проверить сохранённую сдачу",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Проверена сдача из Store\", () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.submission_id).to.equal(pm.collectionVariables.get(\"direct_id\"));",
+                  "  pm.expect(body.success).to.equal(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{analyze}}/reports/{{direct_id}}",
+            "description": "Analyze читает файл из Store, сохраняет результат и возвращает отчёт. Повторный вызов для того же ID вернёт сохранённый результат."
+          }
+        },
+        {
+          "name": "Прочитать отчёт Analyze",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{analyze}}/reports/{{direct_id}}",
+            "description": "Возвращает submission_id, status, success и details. При отсутствии отчёта возвращает 404."
+          }
+        },
+        {
+          "name": "Посмотреть все отчёты",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{analyze}}/reports",
+            "description": "Список сохранённых результатов."
+          }
+        }
+      ]
+    }
+  ]
+}

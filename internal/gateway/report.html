@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ВышBuild · Отчёт о проверке</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #edf2f2; color: #172524; font: 16px/1.5 system-ui, sans-serif }
+    main { width: min(45rem, calc(100% - 2rem)); margin: clamp(2rem, 9vw, 6rem) auto }
+    header { margin-bottom: 1rem; color: #365955; font-weight: 750 }
+    article { overflow: hidden; background: #fff; border: 1px solid #cddbd9; border-radius: 1rem }
+    .content { padding: clamp(1.25rem, 4vw, 2.5rem) }
+    h1 { margin: 0 0 1.25rem; font-size: clamp(1.7rem, 5vw, 2.35rem); line-height: 1.15 }
+    dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1rem 2rem; margin: 0 }
+    dt { color: #48635f; font-size: .875rem }
+    dd { margin: .15rem 0 0; overflow-wrap: anywhere; font-weight: 600 }
+    time { font-variant-numeric: tabular-nums }
+    .status { padding: 1rem clamp(1.25rem, 4vw, 2.5rem); background: #f2f0e2; color: #524511 }
+    .passed { background: #dbf1e7; color: #15573d }
+    .failed { background: #ffe5e1; color: #862a23 }
+    h2 { margin: 0; font-size: 1rem }
+    p { margin: .25rem 0 0; overflow-wrap: anywhere }
+    nav { margin-top: 1.5rem; display: flex; flex-wrap: wrap; gap: .75rem 1.5rem }
+    a { color: #135c52; text-underline-offset: .2em }
+  </style>
+</head>
+<body>
+<main>
+  <header>ВышBuild</header>
+  <article>
+    <div class="content">
+      <h1>Отчёт о проверке</h1>
+      <dl>
+        <div><dt>Студент</dt><dd>{{.Student}}</dd></div>
+        <div><dt>Задание</dt><dd>{{.Assignment}}</dd></div>
+        <div><dt>Файл</dt><dd>{{.Filename}}</dd></div>
+        <div><dt>Время сдачи</dt><dd><time>{{.Time}}</time></dd></div>
+      </dl>
+      <nav aria-label="Материалы сдачи">
+        <a href="{{.FileURL}}">Скачать исходник</a>
+        <a href="{{.ReportURL}}">Открыть JSON</a>
+      </nav>
+    </div>
+    <section class="status {{.Class}}">
+      <h2>{{.Label}}</h2>
+      {{if .Success}}<p>{{.Details}}</p>{{end}}
+    </section>
+  </article>
+</main>
+</body>
+</html>

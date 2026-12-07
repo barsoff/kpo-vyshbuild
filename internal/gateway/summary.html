@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ВышBuild · Сводка по заданию</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #edf2f2; color: #172524; font: 16px/1.5 system-ui, sans-serif }
+    main { width: min(64rem, calc(100% - 2rem)); margin: clamp(2rem, 7vw, 5rem) auto }
+    header { color: #365955; font-weight: 750 }
+    h1 { margin: .5rem 0 1rem; line-height: 1.15; font-size: clamp(1.7rem, 5vw, 2.35rem); overflow-wrap: anywhere }
+    dl { display: flex; flex-wrap: wrap; gap: .75rem 2rem; margin: 0 0 1.5rem }
+    dt { color: #48635f; font-size: .875rem }
+    dd { margin: 0; font-size: 1.25rem; font-weight: 650 }
+    .table { overflow-x: auto; background: #fff; border: 1px solid #cddbd9; border-radius: .75rem }
+    table { border-collapse: collapse; width: 100%; text-align: left; min-width: 39rem }
+    th, td { padding: .8rem 1rem; border-bottom: 1px solid #dfe8e7; overflow-wrap: anywhere }
+    th { background: #f7faf9; font-size: .875rem }
+    tbody tr:last-child td { border-bottom: 0 }
+    time { font-variant-numeric: tabular-nums }
+    .passed { color: #15573d }
+    .failed { color: #862a23 }
+    .pending { color: #625014 }
+    a { color: #135c52; text-underline-offset: .2em }
+  </style>
+</head>
+<body>
+<main>
+  <header>ВышBuild</header>
+  <h1>Сводка по заданию «{{.Assignment}}»</h1>
+  <dl aria-label="Итоги по попыткам">
+    <div><dt>Всего попыток</dt><dd>{{len .Rows}}</dd></div>
+    <div><dt>Успешные</dt><dd class="passed">{{.Passed}}</dd></div>
+    <div><dt>Неуспешные</dt><dd class="failed">{{.Failed}}</dd></div>
+    <div><dt>Без отчёта</dt><dd class="pending">{{.Pending}}</dd></div>
+  </dl>
+  {{if .Rows}}
+  <div class="table" tabindex="0" role="region" aria-label="Попытки сдачи">
+    <table>
+      <thead><tr><th scope="col">Студент</th><th scope="col">Файл</th><th scope="col">Время сдачи</th><th scope="col">Результат</th></tr></thead>
+      <tbody>
+      {{range .Rows}}
+        <tr>
+          <td>{{.Student}}</td>
+          <td><a href="{{.CardURL}}">{{.Filename}}</a></td>
+          <td><time>{{.Time}}</time></td>
+          <td class="{{.Class}}">{{.Label}}</td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{else}}<p>По этому заданию пока нет сдач.</p>{{end}}
+  <p><a href="reports">Открыть JSON</a></p>
+</main>
+</body>
+</html>
